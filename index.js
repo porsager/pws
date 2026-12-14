@@ -36,6 +36,7 @@ function pws(url, protocols, WebSocket, options) {
     , reconnectDelay = 0
     , attempts = 0
     , connecting = false
+    , closeDelay
 
   const listeners = {}
       , listenerHandlers = {}
@@ -90,7 +91,7 @@ function pws(url, protocols, WebSocket, options) {
   const on = (add, events, handlers, remove) => (event, fn, options) => {
     function handler(e) {
       options && options.once && remove(event, fn)
-      e && typeof e === 'object' && reconnectDelay && (e.reconnectDelay = reconnectDelay)
+      event === 'close' && e && typeof e === 'object' && (e.reconnectDelay = closeDelay)
       fn.apply(pws, arguments)
     }
 
@@ -131,7 +132,7 @@ function pws(url, protocols, WebSocket, options) {
     watch(true)
 
     if (connection && connection.readyState !== pws.CLOSED) {
-      closed = true // reconnecting right away, so skip the backoff
+      closed = true
       close(4665, 'Manual connect initiated')
       return connect(url)
     }
@@ -142,7 +143,7 @@ function pws(url, protocols, WebSocket, options) {
     try {
       url = typeof pws.url === 'function' ? await pws.url(pws) : pws.url
     } catch (error) {
-      attempt === attempts && (connecting = false, closed || (onerror(error), reconnect()))
+      attempt === attempts && (connecting = false, closed || (emit('error', error, [error]), reconnect()))
       return
     }
 
@@ -183,7 +184,7 @@ function pws(url, protocols, WebSocket, options) {
   }
 
   function onclose(event) {
-    event.reconnectDelay = reconnect()
+    event.reconnectDelay = closeDelay = reconnect()
     pws.onclose && pws.onclose.apply(pws, arguments)
     clear(heartbeatTimer, openTimer, connectTimer)
   }
@@ -229,7 +230,6 @@ function pws(url, protocols, WebSocket, options) {
     each(listenerHandlers, (event, handler) => connection.removeEventListener(event, handler))
     if (emitter) {
       each(onHandlers, (event, handler) => connection.removeListener(event, handler))
-      // ws emits 'error' when closing a socket that is still connecting, and throws if nobody listens
       connection.removeListener('error', onerror)
       connection.on('error', () => {})
     }
@@ -241,7 +241,12 @@ function pws(url, protocols, WebSocket, options) {
       : Object.assign(new Error(reason), { type: 'close', code, reason })
 
     onclose(event)
-    listenerHandlers.close && listenerHandlers.close.slice().forEach(handler => handler(event))
-    onHandlers.close && onHandlers.close.slice().forEach(handler => handler(code, reason, reconnectDelay))
+    emit('close', event, [code, reason, closeDelay], true)
+  }
+
+  function emit(type, event, args, skipProperty) {
+    skipProperty || (pws['on' + type] && pws['on' + type].call(pws, event))
+    listenerHandlers[type] && listenerHandlers[type].slice().forEach(handler => handler(event))
+    onHandlers[type] && onHandlers[type].slice().forEach(handler => handler.apply(null, args))
   }
 }
