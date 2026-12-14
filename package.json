@@ -3,13 +3,8 @@
   "version": "7.0.0",
   "description": "A Persistent WebSocket wrapper",
   "type": "module",
-  "module": "pws.js",
-  "browser": "pws.umd.js",
-  "main": "pws.umd.js",
-  "exports": {
-    "import": "./pws.js",
-    "default": "./umd/pws.js"
-  },
+  "exports": "./index.js",
+  "main": "index.js",
   "repository": "porsager/pws",
   "keywords": [
     "websocket",
@@ -19,10 +14,11 @@
     "timeout"
   ],
   "scripts": {
-    "test": "node test.js",
-    "prepublishOnly": "npm run build",
-    "build": "node -e 'fs.writeFileSync(\"umd/pws.js\",\";(function(g){\"+fs.readFileSync(\"pws.js\",\"utf8\").replace(\"export default pws\",`typeof exports===\"object\"&&typeof module\\!==\"undefined\"?module.exports=pws:((g?g:self).pws=pws);`) + \"})(this);\")'"
+    "test": "sin start script tests"
   },
+  "files": [
+    "index.js"
+  ],
   "author": "Rasmus Porsager <rasmus@porsager.com>",
   "license": "WTFPL",
   "homepage": "https://github.com/porsager/pws#readme",
@@ -30,7 +26,6 @@
     "url": "https://github.com/porsager/pws/issues"
   },
   "devDependencies": {
-    "fantestic": "0.0.3",
     "ws": "8.8.1"
   }
 }
